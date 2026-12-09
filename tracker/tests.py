@@ -1,37 +1,28 @@
-from django.test import TestCase
-from unittest.mock import patch, Mock
-from django.test import TestCase
+from unittest.mock import patch
+from django.test import TestCase, override_settings
 import requests
 
-# Create your tests here.
 from tracker.tfl import get_status
 
+
+@override_settings(TFL_APP_KEY="test-api-key")
 class TfLStatusTests(TestCase):
-    
+
     @patch("tracker.tfl.requests.get")
     def test_get_status_good_service(self, mock_get):
-        """Test normal response with Good Service and no disruption reason."""
-        mock_response = Mock()
-        mock_response.status_code = 200
-        mock_response.json.return_value = [
+        mock_get.return_value.json.return_value = [
             {
-                "id": "central",
                 "name": "Central",
-                "lineStatuses": [
-                    {
-                        "statusSeverity": 10,
-                        "statusSeverityDescription": "Good Service",
-                    }
-                ],
+                "lineStatuses": [{"statusSeverityDescription": "Good Service"}],
             }
         ]
-        mock_get.return_value = mock_response
 
-        result = get_status("central")
+        result = get_status()
 
         mock_get.assert_called_once_with(
-            "https://tfl.gov.uk",
-            timeout=10
+            "https://api.tfl.gov.uk/Line/central/Status",
+            params={"app_key": "test-api-key"},
+            timeout=10,
         )
         self.assertEqual(result, {
             "name": "Central",
@@ -41,51 +32,59 @@ class TfLStatusTests(TestCase):
 
     @patch("tracker.tfl.requests.get")
     def test_get_status_with_delays_and_reason(self, mock_get):
-        """Test response when there are delays and a reason string is present."""
-        mock_response = Mock()
-        mock_response.status_code = 200
-        mock_response.json.return_value = [
+        mock_get.return_value.json.return_value = [
             {
-                "id": "victoria",
-                "name": "Victoria",
+                "name": "Central",
                 "lineStatuses": [
                     {
-                        "statusSeverity": 6,
-                        "statusSeverityDescription": "Severe Delays",
-                        "reason": "Severe delays due to an earlier signal failure at Oxford Circus.",
+                        "statusSeverityDescription": "Minor Delays",
+                        "reason": "Central Line: Minor delays due to train cancellations.",
                     }
                 ],
             }
         ]
-        mock_get.return_value = mock_response
 
-        result = get_status("victoria")
+        result = get_status("central")
 
         mock_get.assert_called_once_with(
-            "https://tfl.gov.uk",
-            timeout=10
+            "https://api.tfl.gov.uk/Line/central/Status",
+            params={"app_key": "test-api-key"},
+            timeout=10,
         )
         self.assertEqual(result, {
-            "name": "Victoria",
-            "status": "Severe Delays",
-            "reason": "Severe delays due to an earlier signal failure at Oxford Circus.",
+            "name": "Central",
+            "status": "Minor Delays",
+            "reason": "Central Line: Minor delays due to train cancellations.",
         })
+
+    @override_settings(TFL_APP_KEY=None)
+    @patch("tracker.tfl.requests.get")
+    def test_get_status_without_api_key(self, mock_get):
+        mock_get.return_value.json.return_value = [
+            {
+                "name": "Central",
+                "lineStatuses": [{"statusSeverityDescription": "Good Service"}],
+            }
+        ]
+
+        get_status("central")
+
+        mock_get.assert_called_once_with(
+            "https://api.tfl.gov.uk/Line/central/Status",
+            params={},
+            timeout=10,
+        )
 
     @patch("tracker.tfl.requests.get")
     def test_get_status_http_error(self, mock_get):
-        """Test that HTTP errors (e.g., 404 or 500) raise an HTTPError."""
-        mock_response = Mock()
-        mock_response.raise_for_status.side_effect = requests.exceptions.HTTPError("404 Not Found")
-        mock_get.return_value = mock_response
+        mock_get.return_value.raise_for_status.side_effect = requests.exceptions.HTTPError("404 Not Found")
 
         with self.assertRaises(requests.exceptions.HTTPError):
             get_status("invalid-line")
 
-    @patch("tracker.tfls.requests.get")
+    @patch("tracker.tfl.requests.get")
     def test_get_status_timeout(self, mock_get):
-        """Test that network timeouts are propagated properly."""
         mock_get.side_effect = requests.exceptions.Timeout("Connection timed out")
 
         with self.assertRaises(requests.exceptions.Timeout):
             get_status("central")
-
