@@ -53,7 +53,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-ROOT_URLCONF = 'central_line_tracker.urls'
+ROOT_URLCONF = 'central_line.urls'
 
 TEMPLATES = [
     {
@@ -70,7 +70,7 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = 'central_line_tracker.wsgi.application'
+WSGI_APPLICATION = 'central_line.wsgi.application'
 
 
 # Database
