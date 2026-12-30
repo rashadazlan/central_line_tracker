@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Central Line Status</title>
+</head>
+<body>
+    {% if error %}
+        <p style="color: red;">{{ error }}</p>
+    {% else %}
+        <h1>{{ line.name }} Line</h1>
+        <p><strong>Status:</strong> {{ line.status }}</p>
+        
+        {% if line.reason %}
+            <p><strong>Details:</strong> {{ line.reason }}</p>
+        {% endif %}
+    {% endif %}
+</body>
+</html>

@@ -16,7 +16,9 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
+from tracker import views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path("central-line/", views.central_line_view, name="line_status"),
 ]
