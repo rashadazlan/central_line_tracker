@@ -21,4 +21,5 @@ from tracker import views
 urlpatterns = [
     path('admin/', admin.site.urls),
     path("central-line/", views.central_line_view, name="line_status"),
+    path("api/station/<str:station_id>/", views.station_info_api, name="station_info_api"),
 ]

@@ -2,18 +2,72 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Central Line Status</title>
+    <title>Central Line Map</title>
+    <style>
+        body { font-family: sans-serif; margin: 20px; }
+        #map { height: 550px; width: 100%; border-radius: 8px; margin-top: 15px; background: #e5e3df; }
+    </style>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
     {% if error %}
         <p style="color: red;">{{ error }}</p>
     {% else %}
-        <h1>{{ line.name }} Line</h1>
-        <p><strong>Status:</strong> {{ line.status }}</p>
-        
-        {% if line.reason %}
-            <p><strong>Details:</strong> {{ line.reason }}</p>
-        {% endif %}
+        <h1>{{ line.name }} Line — {{ line.status }}</h1>
+        {% if line.reason %}<p><strong>Details:</strong> {{ line.reason }}</p>{% endif %}
     {% endif %}
+
+    <div id="map"></div>
+
+    {{ stations|json_script:"stations-data" }}
+
+<script>
+    const esc = s => String(s ?? "").replace(/[&<>"']/g,
+        c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function initMap() {
+        const data = document.getElementById('stations-data');
+        const stations = JSON.parse(data.textContent) || [];
+        const map = L.map('map').setView([51.515, -0.141], 11);
+
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            referrerPolicy: "strict-origin-when-cross-origin",
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        stations.forEach(station => {
+            const title = `<strong>${esc(station.name)}</strong>`;
+            const marker = L.circleMarker([station.lat, station.lon], {
+                radius: 7, fillColor: "#DC241F", color: "#ffffff", weight: 2, fillOpacity: 1
+            }).addTo(map).bindPopup(title);
+
+            marker.on('click', async () => {
+                marker.setPopupContent(`${title}<br>Loading live arrivals...`);
+                try {
+                    const res = await fetch(`/api/station/${encodeURIComponent(station.id)}/`);
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const data = await res.json();
+                    if (data.error) throw new Error(data.error);
+
+                    const list = (data.arrivals || []).map(t => {
+                        const time = t.minutes === 0 ? "Due" : `${t.minutes} min`;
+                        return `<li><strong>${esc(t.destination)}</strong> (${esc(t.platform)}): ${esc(time)}</li>`;
+                    }).join("");
+
+                    marker.setPopupContent(list
+                        ? `${title}<ul>${list}</ul>`
+                        : `${title}<br>No upcoming trains found.`);
+                } catch (err) {
+                    console.error(err);
+                    marker.setPopupContent(`${title}<br>Couldn't load arrivals. Click to retry.`);
+                }
+            });
+        });
+    }
+
+    initMap();
+</script>
 </body>
 </html>
